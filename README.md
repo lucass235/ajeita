@@ -40,7 +40,7 @@ Servico independente do App_OS. Nada neste diretorio e importado pelo App_OS. A 
   mensagem de link com o video correspondente.
 - Reconhece pedidos naturais como **ajeita por favor**, **pode ajeitar?** e
   **ajeita ai**, alem do erro comum **ageita**.
-- Aguarda 10 segundos antes do aviso e do download (`REQUEST_DELAY_SECONDS=10`). Com SEND_PROGRESS=true (padrao), responde **perai**, espera 5 segundos e inicia o download. Videos acima de 1min30s sao enviados em partes de ate 90 segundos, com as legendas **Parte 1 👆**, **Parte 2 👆** e assim por diante. Ha uma pausa de 5 segundos apos cada envio, inclusive avisos e erros. Videos de ate 90 segundos continuam sem legenda. Se ocorrer um erro, espera 5 segundos e responde **eita deu alguma bronca aqui nesse video, nao conseguir baixar**. Os detalhes do erro ficam apenas nos logs.
+- Aguarda 10 segundos antes do aviso e do download (`REQUEST_DELAY_SECONDS=10`). Com SEND_PROGRESS=true (padrao), responde **perai**, espera 5 segundos e inicia o download. Videos acima de 1min30s sao enviados em partes de ate 90 segundos, com as legendas **Parte 1 👆**, **Parte 2 👆** e assim por diante. Ha uma pausa de 5 segundos apos cada envio. Videos de ate 90 segundos continuam sem legenda. Se o pedido falhar, o bot envia apenas **eita deu alguma bronca aqui nesse video, nao conseguir baixar**. O motivo fica no painel e nos logs.
 - Antes do envio, confere os codecs com FFprobe e converte MP4 incompativel (ex.: HEVC/HE-AAC do TikTok) para H.264/AAC-LC com FFmpeg. O limite de tamanho tambem vale para o arquivo convertido.
 - Posts de **fotos do TikTok** (links `/photo/`, que o yt-dlp nao baixa) viram video: cada foto aparece por 3 segundos (ou o tempo necessario para cobrir a musica do post), com a musica original. O helper `scripts/tiktok_slideshow.py` le as fotos pela mesma pagina que o yt-dlp usa e o FFmpeg monta o MP4.
 - Posts do Facebook que o yt-dlp nao le ("Cannot parse data" ou "only available for registered users") usam um Chrome headless para capturar o video.
@@ -80,6 +80,13 @@ O Docker monta essa pasta somente para leitura; cada download usa uma copia
 temporaria. Repita o login se a sessao expirar. A autenticacao nao garante que
 todo video esteja disponivel para a conta. Fora do Docker, configure
 `TIKTOK_COOKIES_FILE` com o caminho do arquivo.
+
+Quando o Instagram exige uma sessão para liberar o vídeo, o AJEITA pode tentar
+novamente com a sessão conectada. Execute `npm run login:instagram` no Windows e
+entre no Instagram na janela aberta. O script salva a sessão em
+`data/instagram/cookies.txt`. No Docker local, defina
+`INSTAGRAM_COOKIES_FILE=/auth/instagram/cookies.txt` no `.env`. A sessão fica
+disponível para os pedidos que o bot aceitar.
 
 ### Testes de codigo
 

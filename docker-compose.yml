@@ -14,6 +14,7 @@ services:
     volumes:
       - ajeita_auth:/data
       - ./data/tiktok:/auth/tiktok:ro
+      - ./data/instagram:/auth/instagram:ro
     ports:
       - "127.0.0.1:3000:3000"
     shm_size: "256mb"

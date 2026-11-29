@@ -7,6 +7,7 @@ const { spawn } = require('node:child_process');
 const { normalizeLink } = require('./link');
 const { downloadFacebookFallback } = require('./facebook-fallback');
 const { downloadTikTokSlideshow, looksLikeTikTokSlideshowError, extractPostUrl, isTikTokHost } = require('./tiktok-slideshow');
+const INSTAGRAM_ACCESS_ERROR = /empty media response|age.restricted|restricted video|login.required|login page|log in|registered users/i;
 
 function runProcess(command, args, { timeoutMs = 180000 } = {}) {
   return new Promise((resolve, reject) => {
@@ -158,6 +159,8 @@ async function prepareWhatsAppParts(filepath, options = {}) {
 async function downloadVideo(link, options = {}) {
   const url = normalizeLink(link);
   if (!url) throw new Error('Link invalido: somente Facebook, TikTok, Instagram e YouTube.');
+  const { hostname, pathname } = new URL(url);
+  const isInstagram = /(^|\.)instagram\.com\.?$/i.test(hostname);
   const maxFileMB = Math.max(1, Math.min(100, Number(options.maxFileMB) || 100));
   const maxDurationSeconds = Math.max(30, Number(options.maxDurationSeconds) || 1200);
   const timeoutSeconds = Math.max(30, Number(options.timeoutSeconds) || 180);
@@ -165,7 +168,7 @@ async function downloadVideo(link, options = {}) {
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ajeita-'));
   try {
     const cookieArgs = [];
-    if (options.tiktokCookiesFile && /(^|\.)tiktok\.com$/i.test(new URL(url).hostname)) {
+    if (options.tiktokCookiesFile && /(^|\.)tiktok\.com$/i.test(hostname)) {
       // yt-dlp atualiza o cookie jar ao finalizar. A copia por pedido permite
       // montar a sessao original somente para leitura e evita sobrescreve-la.
       const cookieCopy = path.join(tempDir, 'tiktok-cookies.txt');
@@ -199,7 +202,6 @@ async function downloadVideo(link, options = {}) {
       '-o', path.join(tempDir, 'video.%(ext)s'),
       url
     ];
-    const hostname = new URL(url).hostname;
     const isTikTok = isTikTokHost(hostname);
     // Post de fotos do TikTok: o yt-dlp nao baixa as fotos. Monta um video com elas e a musica.
     const slideshowFallback = async (postUrl, originalError) => {
@@ -219,7 +221,35 @@ async function downloadVideo(link, options = {}) {
     try {
       output = await runProcess(pythonBin, args, { timeoutMs: timeoutSeconds * 1000 });
     } catch (error) {
-      if (isTikTok && looksLikeTikTokSlideshowError(error.message)) {
+      if (isInstagram && INSTAGRAM_ACCESS_ERROR.test(error.message)) {
+        let ageRestricted = /age.restricted|restricted video/i.test(error.message);
+        let accessError = error;
+        if (options.instagramCookiesFile) {
+          const cookieCopy = path.join(tempDir, 'instagram-cookies.txt');
+          try {
+            await fs.copyFile(options.instagramCookiesFile, cookieCopy);
+            output = await runProcess(pythonBin, [...args.slice(0, -1), '--cookies', cookieCopy, url], { timeoutMs: timeoutSeconds * 1000 });
+          } catch (retryError) {
+            if (retryError.code !== 'ENOENT' && !INSTAGRAM_ACCESS_ERROR.test(retryError.message)
+                && !/video info extraction failed.*HTTP Error (?:401|403|404)/i.test(retryError.message)) throw retryError;
+            accessError = retryError;
+            ageRestricted ||= /age.restricted|restricted video/i.test(retryError.message);
+          }
+        }
+        if (output === undefined) {
+          const shortcode = pathname.match(/\/(?:p|reels?|tv)\/([A-Za-z0-9_-]+)(?:\/|$)/i)?.[1];
+          if (!ageRestricted && shortcode && /empty media response/i.test(error.message)) {
+            const helper = path.join(__dirname, '..', 'scripts', 'instagram_access.py');
+            const access = await runProcess(pythonBin, [helper, shortcode], { timeoutMs: 12000 }).catch(() => '');
+            ageRestricted = access.trim() === 'AGE_RESTRICTED';
+          }
+          const message = ageRestricted
+            ? 'O Instagram exige uma conta autorizada a ver este video com restricao de idade.'
+            : 'O Instagram nao liberou a midia deste link.';
+          const code = ageRestricted ? 'INSTAGRAM_AGE_RESTRICTED' : 'INSTAGRAM_MEDIA_UNAVAILABLE';
+          throw Object.assign(new Error(message, { cause: accessError }), { code });
+        }
+      } else if (isTikTok && looksLikeTikTokSlideshowError(error.message)) {
         output = '';
         await slideshowFallback(extractPostUrl(error.message), error);
       } else if (/(^|\.)facebook\.com$/i.test(hostname) && /Cannot parse data|only available for registered users/i.test(error.message)) {

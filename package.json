@@ -8,7 +8,8 @@
     "node": ">=20"
   },
   "scripts": {
-    "login:tiktok": "node scripts/login-tiktok.js",
+    "login:tiktok": "node scripts/login-platform.js tiktok",
+    "login:instagram": "node scripts/login-platform.js instagram",
     "postinstall": "node scripts/patch-whatsapp-web.js",
     "start": "node src/bot.js",
     "start:forever": "node scripts/supervisor.js",

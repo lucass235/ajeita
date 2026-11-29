@@ -6,9 +6,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 
-function boot(env = {}, parts = [{filepath:"fixture.mp4",bytes:10}]) {
+function boot(env = {}, parts = [{filepath:"fixture.mp4",bytes:10}], downloadError) {
   env = {REQUEST_DELAY_SECONDS:'0', SEND_PROGRESS:'false', ...env};
-  const sent = [], downloads = [], pauses = [];
+  const sent = [], downloads = [], downloadOptions = [], pauses = [];
   let client;
   class Client extends EventEmitter {
     constructor() { super(); client = this; }
@@ -27,15 +27,18 @@ function boot(env = {}, parts = [{filepath:"fixture.mp4",bytes:10}]) {
     './notify': {notify(){}},
     './runtime-auth': {prepareRuntimeAuth:async()=>{}},
     './browser-health': {},
-    './downloader': {getFriendlyError:()=> 'Falha', downloadVideo:async link=>{
-      downloads.push(link); return {parts,bytes:10,cleanup:async()=>{}};
+    './downloader': {getFriendlyError:()=> 'Falha', downloadVideo:async (link, options)=>{
+      downloads.push(link);
+      downloadOptions.push(options);
+      if (downloadError) throw downloadError;
+      return {parts,bytes:10,cleanup:async()=>{}};
     }}
   };
   const script = fs.readFileSync(path.join(__dirname,'../src/bot.js'),'utf8');
   vm.runInNewContext(script, {require:name=>modules[name], process:{env,platform:process.platform,on(){}},
     console:{log(){},warn(){},error(){}},setTimeout:(fn,ms)=>{ if(ms===5000) { pauses.push(ms); fn(); return; } return setTimeout(fn,ms); },clearTimeout,URL});
   client.emit('ready');
-  return {client,sent,downloads,pauses,handle:client.listeners('message_create')[0]};
+  return {client,sent,downloads,downloadOptions,pauses,handle:client.listeners('message_create')[0]};
 }
 function message(chatId, fromMe, id, extras = {}) {
   const timestamp = Date.now()/1000;
@@ -102,4 +105,18 @@ test('um comando baixa lote de links e responde cada mensagem de origem',async()
   assert.deepEqual(bot.downloads,['https://fb.watch/primeiro','https://vm.tiktok.com/segundo']);
   assert.deepEqual(bot.sent.filter(x=>typeof x.body==='string').map(x=>x.body),['perai']);
   assert.deepEqual(bot.sent.filter(x=>typeof x.body!=='string').map(x=>x.options.quotedMessageId),['link-1','link-2']);
+});
+
+test('mantem um unico aviso generico de falha em qualquer chat permitido', async () => {
+  for (const code of ['INSTAGRAM_AGE_RESTRICTED', 'TOO_LARGE', 'ETIMEDOUT']) {
+    const bot = boot({ INSTAGRAM_COOKIES_FILE: '/auth/instagram/cookies.txt', ALLOW_GROUPS: 'true', SEND_PROGRESS: 'true' },
+      undefined, Object.assign(new Error('Falha ao baixar'), { code }));
+    for (const [chat, own, id] of [['a@c.us', true, '1'], ['b@c.us', false, '2'], ['g@g.us', false, '3']]) {
+      await bot.handle({ ...message(chat, own, id), body: 'ajeita https://www.instagram.com/reel/ABC/' });
+      await settle();
+    }
+    assert.deepEqual(bot.downloadOptions.map(options => options.instagramCookiesFile), Array(3).fill('/auth/instagram/cookies.txt'));
+    assert.deepEqual(bot.sent.map(message => message.body),
+      Array(3).fill(['perai', 'eita deu alguma bronca aqui nesse video, nao conseguir baixar']).flat());
+  }
 });

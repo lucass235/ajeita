@@ -10,10 +10,10 @@ const { GcsSessionStore } = require('./gcs-store');
 const qrcode = require('qrcode-terminal');
 const { isAjeita, wantsFullVideo, extractVideoLinks, getSerializedMessageId, findLinksForCommand } = require('./link');
 const { downloadVideo } = require('./downloader');
+const ERROR_FEEDBACK = 'eita deu alguma bronca aqui nesse video, nao conseguir baixar';
 const { createStatusServer } = require('./status');
 const { prepareRuntimeAuth } = require('./runtime-auth');
 const { createBrowserHealthMonitor, isWhatsAppWebReady } = require('./browser-health');
-const ERROR_FEEDBACK = 'eita deu alguma bronca aqui nesse video, nao conseguir baixar';
 
 function boolSetting(name, fallback) {
   const value = process.env[name];
@@ -37,7 +37,8 @@ const settings = {
   chatCooldownSeconds: numSetting('CHAT_COOLDOWN_SECONDS', 30, 0, 3600),
   maxLinkAgeHours: numSetting('MAX_LINK_AGE_HOURS', 72, 1, 24 * 30),
   pythonBin: process.env.PYTHON_BIN || (process.platform === 'win32' ? 'python' : 'python3'),
-  tiktokCookiesFile: process.env.TIKTOK_COOKIES_FILE
+  tiktokCookiesFile: process.env.TIKTOK_COOKIES_FILE,
+  instagramCookiesFile: process.env.INSTAGRAM_COOKIES_FILE
 };
 const authPath = process.env.AUTH_DATA_PATH || (process.env.GCS_AUTH_BUCKET ? '/tmp/ajeita-auth' : undefined);
 const authStrategy = process.env.GCS_AUTH_BUCKET
@@ -103,7 +104,6 @@ function addRequest(info) {
   persistRequests();
   return request;
 }
-let consecutiveFailures = 0;
 async function describeSender(message) {
   if (message.fromMe) return { name: 'Eu (conta do bot)', number: '' };
   try {
@@ -323,9 +323,9 @@ async function withTimeout(promise, milliseconds, message) {
   } finally {clearTimeout(timeout);}
 }
 
-async function sendErrorFeedback(chatId, text = ERROR_FEEDBACK) {
+async function sendErrorFeedback(chatId) {
   await new Promise(resolve => setTimeout(resolve, 5000));
-  if (!shuttingDown) await safeText(chatId, text);
+  if (!shuttingDown) await safeText(chatId, ERROR_FEEDBACK);
 }
 
 async function getChatWhenAvailable(message, attempts = 3) {
@@ -372,7 +372,6 @@ async function processJob(job) {
       if (!sent?.id) throw new Error('WhatsApp nao confirmou a criacao da mensagem.');
       console.log('Video enviado: ' + Math.round(part.bytes / 1024) + ' KB');
     }
-    consecutiveFailures = 0;
     job.request.status = 'concluido';
     job.request.seconds = Math.round((Date.now() - startedAt) / 100) / 10;
     persistRequests();
@@ -382,17 +381,8 @@ async function processJob(job) {
     job.request.seconds = Math.round((Date.now() - startedAt) / 100) / 10;
     job.request.detail = 'Falha em ' + stage + ': ' + String(error?.message || error).split('\n')[0].slice(0, 200);
     persistRequests();
-    const tooLong = error?.code === 'TOO_LONG' || /limite de duracao/i.test(String(error?.message));
-    const tooBig = error?.code === 'TOO_LARGE' || tooLong;
-    if (!tooBig && ++consecutiveFailures === 3) {
-      notify('AJEITA com problemas', '3 pedidos seguidos falharam. Veja o painel de logs.', 'falhas');
-      const selfId = client.info?.wid?._serialized;
-      if (selfId) await safeText(selfId, 'AJEITA: 3 pedidos seguidos falharam. Pode ser o yt-dlp desatualizado ou bloqueio da plataforma. Veja o painel de logs.');
-    }
     console.error('Falha em ' + stage + ' apos ' + ((Date.now() - startedAt) / 1000).toFixed(1) + 's | ' + job.link + ':', error);
-    await sendErrorFeedback(job.chatId, error?.code === 'TOO_LARGE' ? 'eita esse video e grande demais pra eu mandar por aqui (limite de ' + settings.maxFileMB + ' MB)'
-      : tooLong ?'eita esse video e longo demais pra eu mandar por aqui'
-      : ERROR_FEEDBACK);
+    await sendErrorFeedback(job.chatId);
   } finally {
     if (result) await result.cleanup().catch(err => console.warn('Limpeza falhou:', err.message));
   }
@@ -497,7 +487,7 @@ client.on('message_create', async message => {
     const occupied = queue.length + Number(working);
     if (occupied + items.length > settings.maxQueue) {
       ignore('o lote de ' + items.length + ' links excede a capacidade disponivel da fila');
-      await sendErrorFeedback(chatId, 'eita tem link demais na fila agora, tenta de novo daqui a pouco');
+      await sendErrorFeedback(chatId);
       return;
     }
     lastChatRequest.set(chatId, Date.now());
