@@ -158,7 +158,7 @@ async function prepareWhatsAppParts(filepath, options = {}) {
 
 async function downloadVideo(link, options = {}) {
   const url = normalizeLink(link);
-  if (!url) throw new Error('Link invalido: somente Facebook, TikTok, Instagram e YouTube.');
+  if (!url) throw new Error('Link invalido: somente Facebook, TikTok, Instagram, YouTube e Pinterest.');
   const { hostname, pathname } = new URL(url);
   const isInstagram = /(^|\.)instagram\.com\.?$/i.test(hostname);
   const maxFileMB = Math.max(1, Math.min(100, Number(options.maxFileMB) || 100));

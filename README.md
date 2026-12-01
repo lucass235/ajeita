@@ -30,7 +30,7 @@ Servico independente do App_OS. Nada neste diretorio e importado pelo App_OS. A 
 
 ## Uso
 
-- Alguem envia link publico do TikTok, Facebook ou Instagram (incluindo Reels) na conversa.
+- Alguem envia link publico do TikTok, Facebook, Instagram (incluindo Reels), YouTube ou Pinterest na conversa.
 - Qualquer participante envia **ajeita** (maiusculas/minusculas indiferentes).
 - A conta conectada baixa e envia o MP4 **na mesma conversa**, nao em outro chat.
 - Responder a uma mensagem com **ajeita** prioriza o link da mensagem citada.

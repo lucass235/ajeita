@@ -19,11 +19,13 @@ test('ajeita aceita frases naturais e erros ortograficos seguros', () => {
     'esta mensagem apenas comenta uma coisa muito longa sobre a palavra ajeita sem fazer um pedido direto para baixar qualquer video agora'
   ]) assert.equal(isAjeita(txt), false, txt);
 });
-test('somente facebook, tiktok e instagram', () => {
+test('aceita dominios suportados e rejeita dominios arbitrarios', () => {
   assert.match(normalizeLink('https://vm.tiktok.com/ABCDE/'), /^https/);
   assert.match(normalizeLink('https://www.facebook.com/reel/1'), /^https/);
   assert.match(normalizeLink('https://www.instagram.com/reel/Db8tQGtIrL1/'), /^https/);
-  for (const x of ['https://example.com/', 'http://localhost/', 'https://facebook.com.evil.test/', 'https://instagram.com.evil.test/', 'file:///etc/passwd']) assert.equal(normalizeLink(x), null);
+  assert.match(normalizeLink('https://www.pinterest.com/pin/123456/'), /^https/);
+  assert.match(normalizeLink('https://pin.it/abcdef'), /^https/);
+  for (const x of ['https://example.com/', 'http://localhost/', 'https://facebook.com.evil.test/', 'https://instagram.com.evil.test/', 'https://pinterest.com.evil.test/', 'https://pin.it.evil.test/', 'file:///etc/passwd']) assert.equal(normalizeLink(x), null);
 });
 test('acha link da conversa anterior ao comando', async () => {
   const now = Date.now();

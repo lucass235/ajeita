@@ -1,7 +1,7 @@
 'use strict';
 
 // Lista fechada de dominios permitidos: impede buscar URLs arbitrarias.
-const ALLOWED_HOSTS = ['facebook.com', 'fb.watch', 'tiktok.com', 'instagram.com', 'youtube.com', 'youtu.be'];
+const ALLOWED_HOSTS = ['facebook.com', 'fb.watch', 'tiktok.com', 'instagram.com', 'youtube.com', 'youtu.be', 'pinterest.com', 'pin.it'];
 
 function isAllowedHost(hostname) {
   const name = String(hostname || '').toLowerCase().replace(/\.$/, '');
