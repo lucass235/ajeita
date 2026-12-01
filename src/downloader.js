@@ -195,7 +195,7 @@ async function downloadVideo(link, options = {}) {
       '--fragment-retries', '2',
       '--max-filesize', maxFileMB + 'M',
       '--match-filters', 'duration <=? ' + maxDurationSeconds,
-      '-f', 'bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720][ext=mp4]/b[ext=mp4]/b',
+      '-f', 'bv*[height<=720][ext=mp4]+ba[ext=m4a]/bv*[height<=720][ext=mp4]+ba/b[height<=720][ext=mp4]/bv*[ext=mp4]+ba/b[ext=mp4]/b',
       '--merge-output-format', 'mp4',
       '--remux-video', 'mp4',
       ...cookieArgs,
