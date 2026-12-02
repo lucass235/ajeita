@@ -12,7 +12,7 @@ test('converte MP4 incompativel para H.264/AAC e preserva audio e video', async 
     await runProcess('ffmpeg', ['-version']);
     await runProcess('ffprobe', ['-version']);
   } catch (error) {
-    if (/ENOENT/.test(error.message)) return t.skip('FFmpeg/ffprobe disponiveis no Docker.');
+    if (/ENOENT/.test(error.message)) return t.skip('FFmpeg/ffprobe nao encontrados.');
     throw error;
   }
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ajeita-codec-test-'));

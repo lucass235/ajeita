@@ -107,7 +107,7 @@ function createStatusServer({ port, adminToken, getStatus, getDiagnostics, getLo
       res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' });
       res.end(FAVICON); return;
     }
-    if (!adminToken) { res.writeHead(503).end('Configure ADMIN_TOKEN na hospedagem.'); return; }
+    if (!adminToken) { res.writeHead(503).end('Configure ADMIN_TOKEN no arquivo .env.'); return; }
 
     if (route === '/login') {
       if (req.method === 'GET') { page(200, loginPage()); return; }

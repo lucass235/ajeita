@@ -5,14 +5,11 @@ const { installLogBuffer, getLogs, loadRequests, saveRequests } = require('./log
 const { notify } = require('./notify');
 installLogBuffer();
 const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
-const { ReliableRemoteAuth } = require('./remote-auth');
-const { GcsSessionStore } = require('./gcs-store');
 const qrcode = require('qrcode-terminal');
 const { isAjeita, wantsFullVideo, extractVideoLinks, getSerializedMessageId, findLinksForCommand } = require('./link');
 const { downloadVideo } = require('./downloader');
 const ERROR_FEEDBACK = 'eita deu alguma bronca aqui nesse video, nao conseguir baixar';
 const { createStatusServer } = require('./status');
-const { prepareRuntimeAuth } = require('./runtime-auth');
 const { createBrowserHealthMonitor, isWhatsAppWebReady } = require('./browser-health');
 
 function boolSetting(name, fallback) {
@@ -40,15 +37,8 @@ const settings = {
   tiktokCookiesFile: process.env.TIKTOK_COOKIES_FILE,
   instagramCookiesFile: process.env.INSTAGRAM_COOKIES_FILE
 };
-const authPath = process.env.AUTH_DATA_PATH || (process.env.GCS_AUTH_BUCKET ? '/tmp/ajeita-auth' : undefined);
-const authStrategy = process.env.GCS_AUTH_BUCKET
-  ? new ReliableRemoteAuth({
-      clientId: 'ajeita',
-      dataPath: authPath,
-      backupSyncIntervalMs: 60000,
-      store: new GcsSessionStore(process.env.GCS_AUTH_BUCKET, authPath)
-    })
-  : new LocalAuth({
+const authPath = process.env.AUTH_DATA_PATH;
+const authStrategy = new LocalAuth({
       clientId: 'ajeita',
       ...(authPath ? { dataPath: authPath } : {})
     });
@@ -146,9 +136,6 @@ async function getDiagnostics() {
   } catch (error) {result.browserProbeError=error.name;}
   finally {clearTimeout(timeout);}
   return result;
-}
-if (process.env.K_SERVICE && (process.env.ADMIN_TOKEN || '').length < 32) {
-  throw new Error('Cloud Run exige ADMIN_TOKEN com pelo menos 32 caracteres.');
 }
 const port = Number(process.env.PORT || 0);
 const httpServer = port > 0 ? createStatusServer({
@@ -522,7 +509,7 @@ async function shutdown(signal) {
 process.on('SIGINT', () => void shutdown('SIGINT'));
 process.on('SIGTERM', () => void shutdown('SIGTERM'));
 console.log('Iniciando AJEITA...');
-prepareRuntimeAuth().then(() => client.initialize()).catch(err => {
+client.initialize().catch(err => {
   session.phase = 'startup_error';
   console.error('Nao consegui iniciar WhatsApp Web:', err);
   notify('AJEITA nao iniciou', 'Nao consegui abrir o WhatsApp Web. Veja o painel de logs.', 'startup');

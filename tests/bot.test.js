@@ -18,14 +18,11 @@ function boot(env = {}, parts = [{filepath:"fixture.mp4",bytes:10}], downloadErr
   const modules = {
     dotenv: {config() {}},
     'whatsapp-web.js': {Client, LocalAuth: class {}, MessageMedia:{fromFilePath:()=>({mp4:true})}},
-    './remote-auth': {ReliableRemoteAuth:class {}},
-    './gcs-store': {GcsSessionStore:class {}},
     'qrcode-terminal': {},
     './link': require('../src/link'),
     './status': {},
     './log-buffer': {installLogBuffer(){},getLogs:()=>[],loadRequests:()=>[],saveRequests(){}},
     './notify': {notify(){}},
-    './runtime-auth': {prepareRuntimeAuth:async()=>{}},
     './browser-health': {},
     './downloader': {getFriendlyError:()=> 'Falha', downloadVideo:async (link, options)=>{
       downloads.push(link);
