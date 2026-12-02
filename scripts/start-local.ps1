@@ -26,7 +26,7 @@ function Update-YtDlp {
 while ($true) {
   Update-YtDlp
   Write-Launcher 'iniciando AJEITA'
-  $p = Start-Process -FilePath node -ArgumentList 'src/bot.js' -WorkingDirectory $root -NoNewWindow -Wait -PassThru -RedirectStandardError (Join-Path $root 'logs\stderr.log')
+  $p = Start-Process -FilePath node -ArgumentList 'src/bot.js' -WorkingDirectory $root -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput (Join-Path $root 'logs\stdout.log') -RedirectStandardError (Join-Path $root 'logs\stderr.log')
   Write-Launcher "encerrado (codigo $($p.ExitCode)), reiniciando em 10s"
   Start-Sleep -Seconds 10
 }
