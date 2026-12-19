@@ -35,7 +35,8 @@ const settings = {
   maxLinkAgeHours: numSetting('MAX_LINK_AGE_HOURS', 72, 1, 24 * 30),
   pythonBin: process.env.PYTHON_BIN || (process.platform === 'win32' ? 'python' : 'python3'),
   tiktokCookiesFile: process.env.TIKTOK_COOKIES_FILE,
-  instagramCookiesFile: process.env.INSTAGRAM_COOKIES_FILE
+  instagramCookiesFile: process.env.INSTAGRAM_COOKIES_FILE,
+  facebookCookiesFile: process.env.FACEBOOK_COOKIES_FILE
 };
 const authPath = process.env.AUTH_DATA_PATH;
 const authStrategy = new LocalAuth({

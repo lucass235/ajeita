@@ -8,7 +8,8 @@ const puppeteer = require('puppeteer-core');
 
 const platforms = {
   tiktok: { name: 'TikTok', domain: /(^|\.)tiktok\.com$/i, url: 'https://www.tiktok.com/login', cookies: ['sessionid', 'sessionid_ss'] },
-  instagram: { name: 'Instagram', domain: /(^|\.)instagram\.com$/i, url: 'https://www.instagram.com/accounts/login/', cookies: ['sessionid'] }
+  instagram: { name: 'Instagram', domain: /(^|\.)instagram\.com$/i, url: 'https://www.instagram.com/accounts/login/', cookies: ['sessionid'] },
+  facebook: { name: 'Facebook', domain: /(^|\.)facebook\.com$/i, url: 'https://www.facebook.com/login/', cookies: ['c_user', 'xs'], requireAll: true }
 };
 const key = process.argv[2];
 const platform = platforms[key];
@@ -46,7 +47,8 @@ async function main() {
     while (!stopped && Date.now() < deadline) {
       const cookies = await browser.cookies().catch(error => { if (stopped) return []; throw error; });
       const platformCookies = cookies.filter(c => platform.domain.test(c.domain));
-      if (platformCookies.some(c => platform.cookies.includes(c.name) && c.value)) {
+      const foundCookie = name => platformCookies.some(c => c.name === name && c.value);
+      if (platform.requireAll ? platform.cookies.every(foundCookie) : platform.cookies.some(foundCookie)) {
         const rows = platformCookies.filter(c => !/[\t\r\n]/.test(c.domain + c.name + c.value + c.path)).map(c => [
           (c.httpOnly ? '#HttpOnly_' : '') + c.domain,
           c.domain.startsWith('.') ? 'TRUE' : 'FALSE',

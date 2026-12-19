@@ -12,7 +12,7 @@ O painel fica em http://127.0.0.1:3000/pair. Para conectar, entre com o usuário
 
 Requisitos: Node.js 22, Google Chrome, Python com ambiente virtual `.venv` contendo `yt-dlp[default]` e `curl_cffi`, e FFmpeg/FFprobe no PATH. A configuração local fica no `.env`; a sessão do WhatsApp, cookies e histórico ficam em `data/` e não devem ser compartilhados.
 
-Para autenticar TikTok ou Instagram quando necessário, execute `npm run login:tiktok` ou `npm run login:instagram` neste diretório. Os cookies são guardados em `data/`.
+Para autenticar TikTok, Instagram ou Facebook quando necessário, execute `npm run login:tiktok`, `npm run login:instagram` ou `npm run login:facebook` neste diretório. Entre na conta na janela aberta; os cookies são guardados em `data/`. Para vídeos com restrição de idade, a conta precisa ter permissão para assisti-los.
 
 Para consultar a tarefa, execute `Get-ScheduledTask -TaskName AJEITA`. Os registros do inicializador e erros ficam em `logs/`. Para verificar o código, execute `npm test` e `npm run check`.
 

@@ -161,6 +161,7 @@ async function downloadVideo(link, options = {}) {
   if (!url) throw new Error('Link invalido: somente Facebook, TikTok, Instagram, YouTube e Pinterest.');
   const { hostname, pathname } = new URL(url);
   const isInstagram = /(^|\.)instagram\.com\.?$/i.test(hostname);
+  const isFacebook = /(^|\.)(facebook\.com|fb\.watch)\.?$/i.test(hostname);
   const maxFileMB = Math.max(1, Math.min(100, Number(options.maxFileMB) || 100));
   const maxDurationSeconds = Math.max(30, Number(options.maxDurationSeconds) || 1200);
   const timeoutSeconds = Math.max(30, Number(options.timeoutSeconds) || 180);
@@ -174,6 +175,15 @@ async function downloadVideo(link, options = {}) {
       const cookieCopy = path.join(tempDir, 'tiktok-cookies.txt');
       try {
         await fs.copyFile(options.tiktokCookiesFile, cookieCopy);
+        cookieArgs.push('--cookies', cookieCopy);
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+    }
+    if (isFacebook) {
+      const cookieCopy = path.join(tempDir, 'facebook-cookies.txt');
+      try {
+        await fs.copyFile(options.facebookCookiesFile || path.resolve(__dirname, '../data/facebook/cookies.txt'), cookieCopy);
         cookieArgs.push('--cookies', cookieCopy);
       } catch (error) {
         if (error.code !== 'ENOENT') throw error;

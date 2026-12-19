@@ -23,8 +23,26 @@ function Update-YtDlp {
   }
 }
 
+function Stop-OrphanedBrowser {
+  $authPath = Join-Path $root 'data\whatsapp'
+  $line = Get-Content (Join-Path $root '.env') -ErrorAction SilentlyContinue | Where-Object { $_ -match '^\s*AUTH_DATA_PATH\s*=' } | Select-Object -Last 1
+  if ($line) { $authPath = ($line -replace '^\s*AUTH_DATA_PATH\s*=\s*', '').Trim().Trim('"').Trim("'") }
+  if (-not [IO.Path]::IsPathRooted($authPath)) { $authPath = Join-Path $root $authPath }
+  $profile = [IO.Path]::GetFullPath((Join-Path $authPath 'session-ajeita'))
+  $pattern = '--user-data-dir=(?:"' + [regex]::Escape($profile) + '"|' + [regex]::Escape($profile) + '(?:\s|$))'
+  $browsers = Get-CimInstance Win32_Process -Filter "Name = 'chrome.exe' OR Name = 'msedge.exe'" -ErrorAction SilentlyContinue
+  foreach ($browser in $browsers) {
+    if ($browser.CommandLine -match $pattern -and $browser.CommandLine -notmatch '--type=' -and
+        -not (Get-CimInstance Win32_Process -Filter "ProcessId = $($browser.ParentProcessId)" -ErrorAction SilentlyContinue)) {
+      Write-Launcher "encerrando navegador abandonado (PID $($browser.ProcessId))"
+      Stop-Process -Id $browser.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+  }
+}
+
 while ($true) {
   Update-YtDlp
+  Stop-OrphanedBrowser
   Write-Launcher 'iniciando AJEITA'
   $p = Start-Process -FilePath node -ArgumentList 'src/bot.js' -WorkingDirectory $root -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput (Join-Path $root 'logs\stdout.log') -RedirectStandardError (Join-Path $root 'logs\stderr.log')
   Write-Launcher "encerrado (codigo $($p.ExitCode)), reiniciando em 10s"
