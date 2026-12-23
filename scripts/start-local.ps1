@@ -44,7 +44,10 @@ while ($true) {
   Update-YtDlp
   Stop-OrphanedBrowser
   Write-Launcher 'iniciando AJEITA'
-  $p = Start-Process -FilePath node -ArgumentList 'src/bot.js' -WorkingDirectory $root -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput (Join-Path $root 'logs\stdout.log') -RedirectStandardError (Join-Path $root 'logs\stderr.log')
+  # -Wait no Start-Process aguarda tambem descendentes, incluindo um Chrome
+  # travado. Aguarde apenas o Node para poder limpar o navegador abandonado.
+  $p = Start-Process -FilePath node -ArgumentList 'src/bot.js' -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $root 'logs\stdout.log') -RedirectStandardError (Join-Path $root 'logs\stderr.log')
+  $p.WaitForExit()
   Write-Launcher "encerrado (codigo $($p.ExitCode)), reiniciando em 10s"
   Start-Sleep -Seconds 10
 }
