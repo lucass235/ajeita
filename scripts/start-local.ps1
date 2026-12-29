@@ -14,7 +14,7 @@ function Update-YtDlp {
   if ((Test-Path $marker) -and ((Get-Date) - (Get-Item $marker).LastWriteTime).TotalHours -lt 24) { return }
   $py = Join-Path $root '.venv\Scripts\python.exe'
   Write-Launcher 'verificando atualizacao do yt-dlp'
-  $out = & $py -m pip install --quiet --upgrade 'yt-dlp[default]' curl_cffi 2>&1 | Out-String
+  $out = & $py -m pip install --quiet --upgrade 'yt-dlp[default]' 'curl_cffi<0.18' 2>&1 | Out-String
   if ($LASTEXITCODE -eq 0) {
     Set-Content -Path $marker -Value (Get-Date -Format s)
     Write-Launcher ('yt-dlp ' + (& $py -m yt_dlp --version))

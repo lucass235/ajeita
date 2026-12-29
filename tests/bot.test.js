@@ -5,6 +5,7 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
+const { FALLBACK } = require('../src/gemini-replies');
 
 function boot(env = {}, parts = [{filepath:"fixture.mp4",bytes:10}], downloadError) {
   env = {REQUEST_DELAY_SECONDS:'0', SEND_PROGRESS:'false', ...env};
@@ -24,6 +25,7 @@ function boot(env = {}, parts = [{filepath:"fixture.mp4",bytes:10}], downloadErr
     './log-buffer': {installLogBuffer(){},getLogs:()=>[],loadRequests:()=>[],saveRequests(){}},
     './notify': {notify(){}},
     './browser-health': {},
+    './gemini-replies': {generateReply: async kind => FALLBACK[kind]},
     './downloader': {getFriendlyError:()=> 'Falha', downloadVideo:async (link, options)=>{
       downloads.push(link);
       downloadOptions.push(options);
@@ -54,7 +56,7 @@ test('comandos de ambas as pessoas entregam no chat de origem e repeticao nao du
     await bot.handle(msg); await settle();
   }
   assert.deepEqual(bot.sent.map(x=>x.chatId),['a@c.us','a@c.us','b@c.us','b@c.us']);
-  assert.deepEqual(bot.sent.filter(x=>typeof x.body==='string').map(x=>x.body),['perai','perai']);
+  assert.deepEqual(bot.sent.filter(x=>typeof x.body==='string').map(x=>x.body),[FALLBACK.progress,FALLBACK.progress]);
   for (const video of bot.sent.filter(x=>typeof x.body!=='string')) {
     assert.equal(video.options.caption,undefined);
   }
@@ -75,7 +77,7 @@ test('consulta concorrente reserva capacidade antes do download',async()=>{
   await settle();
   await bot.handle(message('b@c.us',false,'2'));
   assert.equal(bot.sent.length,1);
-  assert.equal(bot.sent[0].body,'eita deu alguma bronca aqui nesse video, nao conseguir baixar');
+  assert.equal(bot.sent[0].body,FALLBACK.busy);
   release([{timestamp:firstMessage.timestamp-1,body:'https://fb.watch/video'}]);
   await first; await settle();
   assert.equal(bot.downloads.length,1);
@@ -87,7 +89,7 @@ test('envia partes numeradas e pausa depois do aviso e de cada video',async()=>{
   ]);
   await bot.handle(message('a@c.us',false,'parts'));
   await settle();
-  assert.equal(bot.sent[0].body,'perai');
+  assert.equal(bot.sent[0].body,FALLBACK.progress);
   assert.deepEqual(bot.sent.slice(1).map(x=>x.options.caption),['Parte 1 \u{1F446}','Parte 2 \u{1F446}','Parte 3 \u{1F446}']);
   assert.equal(bot.pauses.length,4);
 });
@@ -100,7 +102,7 @@ test('um comando baixa lote de links e responde cada mensagem de origem',async()
   await bot.handle(message(chatId,false,'cmd'));
   for(let i=0;i<8;i++) await settle();
   assert.deepEqual(bot.downloads,['https://fb.watch/primeiro','https://vm.tiktok.com/segundo']);
-  assert.deepEqual(bot.sent.filter(x=>typeof x.body==='string').map(x=>x.body),['perai']);
+  assert.deepEqual(bot.sent.filter(x=>typeof x.body==='string').map(x=>x.body),[FALLBACK.progress]);
   assert.deepEqual(bot.sent.filter(x=>typeof x.body!=='string').map(x=>x.options.quotedMessageId),['link-1','link-2']);
 });
 
@@ -114,6 +116,6 @@ test('mantem um unico aviso generico de falha em qualquer chat permitido', async
     }
     assert.deepEqual(bot.downloadOptions.map(options => options.instagramCookiesFile), Array(3).fill('/auth/instagram/cookies.txt'));
     assert.deepEqual(bot.sent.map(message => message.body),
-      Array(3).fill(['perai', 'eita deu alguma bronca aqui nesse video, nao conseguir baixar']).flat());
+      Array(3).fill([FALLBACK.progress, FALLBACK.error]).flat());
   }
 });

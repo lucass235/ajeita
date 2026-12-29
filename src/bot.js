@@ -8,7 +8,7 @@ const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
 const qrcode = require('qrcode-terminal');
 const { isAjeita, wantsFullVideo, extractVideoLinks, getSerializedMessageId, findLinksForCommand } = require('./link');
 const { downloadVideo } = require('./downloader');
-const ERROR_FEEDBACK = 'eita deu alguma bronca aqui nesse video, nao conseguir baixar';
+const { generateReply } = require('./gemini-replies');
 const { createStatusServer } = require('./status');
 const { createBrowserHealthMonitor, isWhatsAppWebReady } = require('./browser-health');
 
@@ -311,9 +311,9 @@ async function withTimeout(promise, milliseconds, message) {
   } finally {clearTimeout(timeout);}
 }
 
-async function sendErrorFeedback(chatId) {
+async function sendErrorFeedback(chatId, kind = 'error') {
   await new Promise(resolve => setTimeout(resolve, 5000));
-  if (!shuttingDown) await safeText(chatId, ERROR_FEEDBACK);
+  if (!shuttingDown) await safeText(chatId, await generateReply(kind));
 }
 
 async function getChatWhenAvailable(message, attempts = 3) {
@@ -342,7 +342,7 @@ async function processJob(job) {
       await new Promise(resolve => setTimeout(resolve, settings.requestDelaySeconds * 1000));
     }
     if (shuttingDown) return;
-    if (settings.sendProgress && job.sendProgress !== false) await safeText(job.chatId, 'perai');
+    if (settings.sendProgress && job.sendProgress !== false) await safeText(job.chatId, await generateReply('progress'));
     result = await downloadVideo(job.link, { ...settings, fullVideo: job.fullVideo });
     console.log('Video preparado para WhatsApp: ' + Math.round(result.bytes / 1024) + ' KB | ' +
       result.parts.length + ' parte(s) | download+conversao em ' + ((Date.now() - startedAt) / 1000).toFixed(1) + 's');
@@ -438,7 +438,7 @@ client.on('message_create', async message => {
     }
     if (queue.length + resolving + Number(working) >= settings.maxQueue) {
       ignore('fila cheia');
-      await sendErrorFeedback(chatId);
+      await sendErrorFeedback(chatId, 'busy');
       return;
     }
     // Reservar capacidade e cooldown antes de consultar o historico assincrono.
@@ -469,13 +469,13 @@ client.on('message_create', async message => {
     if (shuttingDown) return;
     if (!items.length) {
       ignore('nenhum link recente encontrado');
-      await sendErrorFeedback(chatId);
+      await sendErrorFeedback(chatId, 'noLink');
       return;
     }
     const occupied = queue.length + Number(working);
     if (occupied + items.length > settings.maxQueue) {
       ignore('o lote de ' + items.length + ' links excede a capacidade disponivel da fila');
-      await sendErrorFeedback(chatId);
+      await sendErrorFeedback(chatId, 'busy');
       return;
     }
     lastChatRequest.set(chatId, Date.now());

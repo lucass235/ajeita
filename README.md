@@ -10,6 +10,8 @@ O computador precisa permanecer ligado, conectado à internet e sem entrar em su
 
 O painel fica em http://127.0.0.1:3000/pair. Para conectar, entre com o usuário `admin` e o `ADMIN_TOKEN` do arquivo `.env`; no celular, abra WhatsApp > Aparelhos conectados > Conectar aparelho e leia o QR. O estado também pode ser consultado em http://127.0.0.1:3000/healthz; `ready` indica que está pronto.
 
+Para gerar avisos curtos e naturais com o Gemini, configure `GEMINI_API_KEY` no `.env` ou no ambiente do processo que inicia o AJEITA e reinicie a tarefa agendada. O modelo padrão é `gemini-3.5-flash-lite` e pode ser alterado por `GEMINI_MODEL`. O bot envia à API apenas o tipo de resposta necessário, sem número, link ou histórico da conversa. Sem a chave ou se a API falhar, ele usa mensagens locais.
+
 Requisitos: Node.js 22, Google Chrome, Python com ambiente virtual `.venv` contendo `yt-dlp[default]` e `curl_cffi`, e FFmpeg/FFprobe no PATH. A configuração local fica no `.env`; a sessão do WhatsApp, cookies e histórico ficam em `data/` e não devem ser compartilhados.
 
 Para autenticar TikTok, Instagram ou Facebook quando necessário, execute `npm run login:tiktok`, `npm run login:instagram` ou `npm run login:facebook` neste diretório. Entre na conta na janela aberta; os cookies são guardados em `data/`. Para vídeos com restrição de idade, a conta precisa ter permissão para assisti-los.
