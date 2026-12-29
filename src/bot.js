@@ -286,6 +286,22 @@ let resolving = 0;
 
 // Serializa todos os envios, inclusive avisos e erros de pedidos concorrentes.
 let outgoing = Promise.resolve();
+const lastReplyByKind = new Map();
+async function naturalReply(kind, request) {
+  const reply = await generateReply(kind, {
+    previousReply: lastReplyByKind.get(kind) || '',
+    onResult: ({ source, reason }) => {
+      console.log('Resposta ' + kind + ': ' + source + ' (' + reason + ')');
+      if (request) {
+        request.replySource = source;
+        request.replyFallbackReason = source === 'fallback' ? reason : undefined;
+        persistRequests();
+      }
+    }
+  });
+  lastReplyByKind.set(kind, reply);
+  return reply;
+}
 function pacedSend(chatId, body, options, timeoutMs, timeoutMessage) {
   const task = outgoing.then(async () => {
     if (shuttingDown) return;
@@ -313,7 +329,7 @@ async function withTimeout(promise, milliseconds, message) {
 
 async function sendErrorFeedback(chatId, kind = 'error') {
   await new Promise(resolve => setTimeout(resolve, 5000));
-  if (!shuttingDown) await safeText(chatId, await generateReply(kind));
+  if (!shuttingDown) await safeText(chatId, await naturalReply(kind));
 }
 
 async function getChatWhenAvailable(message, attempts = 3) {
@@ -342,7 +358,7 @@ async function processJob(job) {
       await new Promise(resolve => setTimeout(resolve, settings.requestDelaySeconds * 1000));
     }
     if (shuttingDown) return;
-    if (settings.sendProgress && job.sendProgress !== false) await safeText(job.chatId, await generateReply('progress'));
+    if (settings.sendProgress && job.sendProgress !== false) await safeText(job.chatId, await naturalReply('progress', job.request));
     result = await downloadVideo(job.link, { ...settings, fullVideo: job.fullVideo });
     console.log('Video preparado para WhatsApp: ' + Math.round(result.bytes / 1024) + ' KB | ' +
       result.parts.length + ' parte(s) | download+conversao em ' + ((Date.now() - startedAt) / 1000).toFixed(1) + 's');

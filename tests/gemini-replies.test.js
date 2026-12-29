@@ -43,3 +43,17 @@ test('nao promete mandar um link no lugar do video', async () => {
   }) });
   assert.equal(reply, FALLBACK.progress);
 });
+
+test('evita repetir a frase anterior e registra a origem sem expor a chave', async () => {
+  let result;
+  const reply = await generateReply('progress', {
+    apiKey: 'test',
+    previousReply: FALLBACK.progress,
+    onResult: info => { result = info; },
+    fetchImpl: async () => ({ ok: true, json: async () => ({
+      candidates: [{ content: { parts: [{ text: FALLBACK.progress }] } }]
+    }) })
+  });
+  assert.equal(reply, 'Já vou baixar esse vídeo e te mando.');
+  assert.deepEqual(result, { source: 'fallback', reason: 'repeated' });
+});
